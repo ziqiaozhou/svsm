@@ -321,7 +321,7 @@ impl ops::Add<InnerAddr> for PhysAddr {
 #[verus_verify]
 impl Address for PhysAddr {}
 
-#[verus_verify]
+#[verus_verify(external_derive)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(transparent)]
 pub struct VirtAddr(InnerAddr);
