@@ -16,7 +16,7 @@
 //   observes the same PageInfo.
 // - LinearMap is correct and is used for all memory managed.
 //
-use crate::address::group_addr_proofs;
+use crate::address::{VADDR_RANGE_SIZE, group_addr_proofs};
 use crate::mm::address_space::LinearMap;
 use crate::types::lemma_page_size;
 use crate::utils::tcb_ptr::*;
@@ -77,6 +77,49 @@ include!("alloc_perms.verus.rs");
 //include!("alloc_mr.verus.rs");
 include!("alloc_types.verus.rs");
 
+include!("proofs/alloc_slab.verus.rs");
+
+impl<const N: usize> SlabPage<N> {
+    spec fn ens_set_next_page(&self, new: &Self, next_page: Option<NonNull<Self>>) -> bool {
+        &&& new.next_page == next_page
+        &&& new.vaddr == self.vaddr
+        &&& new.free == self.free
+        &&& new.used_bitmap == self.used_bitmap
+    }
+
+    /// Arithmetic obligations only; slot ownership and double-free prevention are not proved here.
+    spec fn req_free(&self) -> bool {
+        &&& N >= 32
+        &&& self.vaddr.offset() + PAGE_SIZE < VADDR_RANGE_SIZE
+        &&& self.free < u16::MAX
+    }
+
+    spec fn ens_free(
+        &self,
+        new: &Self,
+        ptr: NonNull<[u8; N]>,
+        ret: Result<(), AllocError>,
+    ) -> bool {
+        let vaddr = VirtAddr::from_spec(ptr.as_ptr());
+        let offset = vaddr.offset() - self.vaddr.offset();
+        let in_page = 0 <= offset < PAGE_SIZE;
+        let slot = offset / N as int;
+        let idx = slot / 64;
+        let mask = 1u64 << (slot % 64);
+        &&& new.vaddr == self.vaddr
+        &&& new.next_page == self.next_page
+        &&& ret.is_ok() == in_page
+        &&& if in_page {
+            &&& new.free == self.free + 1
+            &&& new.used_bitmap@ == self.used_bitmap@.update(idx, self.used_bitmap[idx] & !mask)
+        } else {
+            &&& ret == Err(AllocError::InvalidHeapAddress(vaddr))
+            &&& new.free == self.free
+            &&& new.used_bitmap == self.used_bitmap
+        }
+    }
+}
+
 impl View for HeapMemoryRegion {
     type V = MemoryRegionPerms;
 
@@ -86,6 +129,11 @@ impl View for HeapMemoryRegion {
 }
 
 impl HeapMemoryRegion {
+    spec fn ens_memory_info(&self, info: MemInfo) -> bool {
+        &&& info.total_pages == self.nr_pages
+        &&& info.free_pages == self.free_pages
+    }
+
     spec fn wf_next_pages(&self) -> bool {
         &&& self.wf_perms()
         &&& self.wf_params()

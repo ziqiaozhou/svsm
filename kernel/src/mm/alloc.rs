@@ -1422,7 +1422,6 @@ impl HeapMemoryRegion {
     /// Frees a page of a specific order. If merging is successful, it
     /// continues merging until merging is no longer possible. If merging
     /// fails, the page is marked as a free page.
-    #[verus_verify(external_body)]
     #[verus_spec(
         with Tracked(perm): Tracked<PgUnitPerm<DeallocUnit>>
         requires
@@ -1437,16 +1436,19 @@ impl HeapMemoryRegion {
             let tracked mut perm = perm;
         }
 
-        // Keep the block below so that `proof_with!` works on the loop.
-        // Tell clippy not to complain on the apparently unnecessary block.
-        proof_with!(|= Tracked(&mut perm));
-        #[allow(clippy::unnecessary_operation)]
-        {
-            while let Ok(new_pfn) = self.try_to_merge_page(pfn, order) {
-                pfn = new_pfn;
-                order += 1;
-            }
-        };
+        #[cfg_attr(verus_only, verus_spec(
+            invariant
+                self.req_try_to_merge_page(pfn, order, perm),
+                old(self).with_same_mapping(self),
+            decreases MAX_ORDER - order,
+        ))]
+        while let Ok(new_pfn) = {
+            proof_with!(Tracked(&mut perm));
+            self.try_to_merge_page(pfn, order)
+        } {
+            pfn = new_pfn;
+            order += 1;
+        }
 
         proof_with!(Tracked(perm));
         self.free_page_raw(pfn, order);
@@ -1497,7 +1499,9 @@ impl HeapMemoryRegion {
 
     /// Retrieves information about memory, including total and free pages
     /// in different orders.
-    #[verus_verify(external_body)]
+    #[verus_spec(ret =>
+        ensures self.ens_memory_info(ret),
+    )]
     fn memory_info(&self) -> MemInfo {
         MemInfo {
             total_pages: self.nr_pages,
@@ -1900,19 +1904,28 @@ impl<const N: usize> SlabPage<N> {
     }
 
     /// Get the capacity of the [`SlabPage`]
+    #[verus_spec(ret =>
+        requires N > 0,
+        ensures ret == PAGE_SIZE / N,
+    )]
     const fn get_capacity(&self) -> usize {
         PAGE_SIZE / N
     }
 
+    #[verus_spec(returns self.free)]
     fn get_free(&self) -> u16 {
         self.free
     }
 
     /// Get the virtual address of the next [`SlabPage`]
+    #[verus_spec(returns self.next_page)]
     const fn get_next_page(&self) -> Option<NonNull<Self>> {
         self.next_page
     }
 
+    #[verus_spec(
+        ensures old(self).ens_set_next_page(final(self), next_page),
+    )]
     const fn set_next_page(&mut self, next_page: Option<NonNull<Self>>) {
         self.next_page = next_page;
     }
@@ -1947,8 +1960,13 @@ impl<const N: usize> SlabPage<N> {
         Err(AllocError::OutOfMemory)
     }
 
+    #[verus_spec(ret =>
+        requires old(self).req_free(),
+        ensures old(self).ens_free(final(self), ptr, ret),
+    )]
     fn free(&mut self, ptr: NonNull<[u8; N]>) -> Result<(), AllocError> {
         let vaddr = VirtAddr::from(ptr.as_ptr());
+        proof! { self.lemma_free_bounds(vaddr); }
         if vaddr < self.vaddr || vaddr >= self.vaddr + PAGE_SIZE {
             return Err(AllocError::InvalidHeapAddress(vaddr));
         }
