@@ -77,7 +77,7 @@ include!("alloc_perms.verus.rs");
 //include!("alloc_mr.verus.rs");
 include!("alloc_types.verus.rs");
 
-include!("proofs/alloc_slab.verus.rs");
+include!("../proofs/alloc_slab.verus.rs");
 
 impl<const N: usize> SlabPage<N> {
     spec fn ens_set_next_page(&self, new: &Self, next_page: Option<NonNull<Self>>) -> bool {

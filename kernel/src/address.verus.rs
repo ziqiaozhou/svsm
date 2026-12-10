@@ -11,9 +11,12 @@ use verify_external::convert::{exists_into, forall_into};
 use verify_external::hw_spec::SpecVAddrImpl;
 use vstd::raw_ptr::{PtrData, ptr_from_data, ptr_mut_from_data};
 use vstd::set_lib::set_int_range;
-use vstd::std_specs::cmp::PartialOrdSpec;
 use vstd::std_specs::convert::{FromSpec, IntoSpec};
 use vstd::std_specs::ops::AddSpec;
+
+mod address_trusted {
+    include!("mm/spec/trusted/address.verus.rs");
+}
 
 verus! {
 
@@ -439,64 +442,6 @@ impl vstd::std_specs::ops::AddSpecImpl<InnerAddr> for PhysAddr {
 
     open spec fn add_spec(self, offset: InnerAddr) -> PhysAddr {
         PhysAddr::from_spec((self@ + offset) as InnerAddr)
-    }
-}
-
-/// Assumptions for PartialOrd since it is derived.
-impl vstd::std_specs::cmp::PartialOrdSpecImpl<VirtAddr> for VirtAddr {
-    open spec fn obeys_partial_cmp_spec() -> bool {
-        true
-    }
-
-    open spec fn partial_cmp_spec(&self, other: &VirtAddr) -> Option<core::cmp::Ordering> {
-        PartialOrdSpec::partial_cmp_spec(&self@, &other@)
-    }
-}
-
-/// Assumptions for PartialOrd since it is derived.
-impl vstd::std_specs::cmp::PartialOrdSpecImpl<PhysAddr> for PhysAddr {
-    open spec fn obeys_partial_cmp_spec() -> bool {
-        true
-    }
-
-    open spec fn partial_cmp_spec(&self, other: &PhysAddr) -> Option<core::cmp::Ordering> {
-        PartialOrdSpec::partial_cmp_spec(&self@, &other@)
-    }
-}
-
-/// Assumptions for PartialEq since it is derived.
-pub assume_specification[ <VirtAddr as PartialEq<VirtAddr>>::eq ](
-    x: &VirtAddr,
-    y: &VirtAddr,
-) -> bool
-;
-
-/// Assumptions for PartialEq since it is derived.
-impl vstd::std_specs::cmp::PartialEqSpecImpl<VirtAddr> for VirtAddr {
-    open spec fn obeys_eq_spec() -> bool {
-        true
-    }
-
-    open spec fn eq_spec(&self, other: &VirtAddr) -> bool {
-        self@ == other@
-    }
-}
-
-/// Assumptions for PartialEq since it is derived.
-pub assume_specification[ <PhysAddr as PartialEq<PhysAddr>>::eq ](
-    x: &PhysAddr,
-    y: &PhysAddr,
-) -> bool
-;
-
-/// Assumptions for PartialEq since it is derived.
-impl vstd::std_specs::cmp::PartialEqSpecImpl<PhysAddr> for PhysAddr {
-    open spec fn obeys_eq_spec() -> bool {
-        true
-    }
-
-    open spec fn eq_spec(&self, other: &PhysAddr) -> bool {
-        self@ == other@
     }
 }
 

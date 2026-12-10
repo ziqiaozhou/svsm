@@ -113,11 +113,11 @@ cpufeature = { git = "https://github.com/coconut-svsm/cpufeature.git", rev = "01
 
 # Verus repos
 verus_builtin = { version = "=0.0.0-2026-11-22-0344", default-features = false }
-verus_builtin_macros = { version = "=0.0.0-2026-11-22-0344", features = [
+verus_builtin_macros = { version = "=0.0.0-2026-12-06-0432", features = [
     "vpanic",
 ], default-features = false }
-verus_state_machines_macros = { version = "=0.0.0-2026-11-29-0413", default-features = false }
-vstd = { version = "=0.0.0-2026-11-29-0413", features = [
+verus_state_machines_macros = { version = "=0.0.0-2026-12-06-0432", default-features = false }
+vstd = { version = "=0.0.0-2026-12-06-0432", features = [
     "alloc",
     "allow_panic",
 ], default-features = false }

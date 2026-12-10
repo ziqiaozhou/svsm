@@ -25,7 +25,7 @@ use crate::locking::LockGuard;
 use verus_stub::*;
 
 #[cfg(verus_only)]
-include!("alloc.verus.rs");
+include!("spec/alloc.verus.rs");
 
 /// Represents possible errors that can occur during memory allocation.
 #[verus_verify]
